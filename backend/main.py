@@ -5,6 +5,7 @@
 import base64
 import time
 import logging
+from typing import Optional
 from fastapi import FastAPI, UploadFile, File, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -219,95 +220,112 @@ async def analyze_image(file: UploadFile = File(...)):
 
 
 @app.post("/parse_demo", response_model=ParseDemoResponse)
-async def parse_demo(request: ParseDemoRequest):
+@app.post("/parsedemo", response_model=ParseDemoResponse, include_in_schema=False)
+async def parse_demo(request: Optional[ParseDemoRequest] = None):
     """
-    Парсинг и анализ сайта конкурента через Chrome
+    Парсинг и анализ сайта конкурента через Chrome.
+    Если URL не передан, запускается автосбор по списку URL из config.py.
     """
     logger.info("=" * 50)
     logger.info("🌐 API: ПАРСИНГ САЙТА")
-    logger.info(f"  URL: {request.url}")
-    
-    try:
-        total_start = time.time()
-        
-        # Открываем страницу в Chrome и делаем скриншот
-        logger.info("  🔍 Запуск парсинга...")
-        parse_start = time.time()
-        title, h1, first_paragraph, screenshot_bytes, error = await parser_service.parse_url(request.url)
-        parse_elapsed = time.time() - parse_start
-        logger.info(f"  ✓ Парсинг завершён за {parse_elapsed:.2f} сек")
-        
-        if error:
-            logger.error(f"  ❌ Ошибка парсинга: {error}")
-            logger.info("=" * 50)
-            return ParseDemoResponse(
-                success=False,
-                error=error
-            )
-        
-        logger.info(f"  📌 Title: {title[:50] if title else 'N/A'}...")
-        logger.info(f"  📌 H1: {h1[:50] if h1 else 'N/A'}...")
-        logger.info(f"  📌 Screenshot: {len(screenshot_bytes) / 1024:.1f} KB" if screenshot_bytes else "  📌 Screenshot: N/A")
-        
-        # Конвертируем скриншот в base64
-        screenshot_base64 = parser_service.screenshot_to_base64(screenshot_bytes) if screenshot_bytes else None
-        
-        # Анализируем сайт через Vision API (скриншот + контекст)
-        logger.info("  🤖 Запуск AI анализа...")
-        ai_start = time.time()
-        
-        if screenshot_base64:
-            analysis = await openai_service.analyze_website_screenshot(
-                screenshot_base64=screenshot_base64,
-                url=request.url,
-                title=title,
-                h1=h1,
-                first_paragraph=first_paragraph
-            )
-        else:
-            logger.warning("  ⚠ Скриншот недоступен, fallback на текстовый анализ")
-            analysis = await openai_service.analyze_parsed_content(
-                title=title,
-                h1=h1,
-                paragraph=first_paragraph
-            )
-        
-        ai_elapsed = time.time() - ai_start
-        logger.info(f"  ✓ AI анализ завершён за {ai_elapsed:.2f} сек")
-        
-        parsed_content = ParsedContent(
-            url=request.url,
-            title=title,
-            h1=h1,
-            first_paragraph=first_paragraph,
-            analysis=analysis
-        )
-        
-        # Сохраняем в историю
-        logger.info("  💾 Сохранение в историю...")
-        history_service.add_entry(
-            request_type="parse",
-            request_summary=f"URL: {request.url}",
-            response_summary=analysis.summary[:100] if analysis.summary else f"Title: {title or 'N/A'}"
-        )
-        
-        total_elapsed = time.time() - total_start
-        logger.info(f"  ✅ УСПЕХ: Парсинг и анализ завершён за {total_elapsed:.2f} сек")
-        logger.info(f"    - Парсинг: {parse_elapsed:.2f} сек")
-        logger.info(f"    - AI анализ: {ai_elapsed:.2f} сек")
+    requested_url = request.url.strip() if request and request.url else None
+    target_urls = [requested_url] if requested_url else settings.competitor_urls
+    logger.info(f"  URL для обработки: {target_urls}")
+
+    if not target_urls:
+        logger.error("  ❌ Не заданы URL конкурентов")
         logger.info("=" * 50)
-        
-        return ParseDemoResponse(
-            success=True,
-            data=parsed_content
-        )
-    except Exception as e:
-        logger.error(f"  ❌ ОШИБКА: {e}")
-        logger.error("=" * 50)
         return ParseDemoResponse(
             success=False,
-            error=str(e)
+            error="Список URL пуст. Укажите url в запросе или настройте COMPETITOR_URLS в .env"
         )
+
+    total_start = time.time()
+    parsed_items = []
+    errors = []
+
+    for target_url in target_urls:
+        logger.info("-" * 50)
+        logger.info(f"  🔍 Обработка URL: {target_url}")
+
+        try:
+            parse_start = time.time()
+            title, h1, first_paragraph, screenshot_bytes, error = await parser_service.parse_url(target_url)
+            parse_elapsed = time.time() - parse_start
+            logger.info(f"  ✓ Парсинг завершён за {parse_elapsed:.2f} сек")
+
+            if error:
+                logger.error(f"  ❌ Ошибка парсинга URL {target_url}: {error}")
+                errors.append(f"{target_url}: {error}")
+                continue
+
+            logger.info(f"  📌 Title: {title[:50] if title else 'N/A'}...")
+            logger.info(f"  📌 H1: {h1[:50] if h1 else 'N/A'}...")
+            logger.info(f"  📌 Screenshot: {len(screenshot_bytes) / 1024:.1f} KB" if screenshot_bytes else "  📌 Screenshot: N/A")
+
+            # Конвертируем скриншот в base64
+            screenshot_base64 = parser_service.screenshot_to_base64(screenshot_bytes) if screenshot_bytes else None
+
+            # Анализируем сайт через Vision API (скриншот + контекст)
+            logger.info("  🤖 Запуск AI анализа...")
+            ai_start = time.time()
+
+            if screenshot_base64:
+                analysis = await openai_service.analyze_website_screenshot(
+                    screenshot_base64=screenshot_base64,
+                    url=target_url,
+                    title=title,
+                    h1=h1,
+                    first_paragraph=first_paragraph
+                )
+            else:
+                logger.warning("  ⚠ Скриншот недоступен, fallback на текстовый анализ")
+                analysis = await openai_service.analyze_parsed_content(
+                    title=title,
+                    h1=h1,
+                    paragraph=first_paragraph
+                )
+
+            ai_elapsed = time.time() - ai_start
+            logger.info(f"  ✓ AI анализ завершён за {ai_elapsed:.2f} сек")
+
+            parsed_content = ParsedContent(
+                url=target_url,
+                title=title,
+                h1=h1,
+                first_paragraph=first_paragraph,
+                analysis=analysis
+            )
+            parsed_items.append(parsed_content)
+
+            # Сохраняем в историю для каждого обработанного сайта
+            logger.info("  💾 Сохранение в историю...")
+            history_service.add_entry(
+                request_type="parse",
+                request_summary=f"URL: {target_url}",
+                response_summary=analysis.summary[:100] if analysis.summary else f"Title: {title or 'N/A'}"
+            )
+        except Exception as e:
+            logger.error(f"  ❌ ОШИБКА URL {target_url}: {e}")
+            errors.append(f"{target_url}: {str(e)}")
+
+    total_elapsed = time.time() - total_start
+    if not parsed_items:
+        logger.error(f"  ❌ Обработано 0 URL за {total_elapsed:.2f} сек")
+        logger.info("=" * 50)
+        return ParseDemoResponse(
+            success=False,
+            error="; ".join(errors) if errors else "Не удалось обработать ни один URL"
+        )
+
+    logger.info(f"  ✅ УСПЕХ: обработано {len(parsed_items)}/{len(target_urls)} URL за {total_elapsed:.2f} сек")
+    logger.info("=" * 50)
+    return ParseDemoResponse(
+        success=True,
+        data=parsed_items[0],
+        items=parsed_items,
+        error="; ".join(errors) if errors else None
+    )
 
 
 @app.get("/history", response_model=HistoryResponse)

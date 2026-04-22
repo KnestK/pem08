@@ -15,7 +15,10 @@ class TextAnalysisRequest(BaseModel):
 
 class ParseDemoRequest(BaseModel):
     """Запрос на парсинг URL"""
-    url: str = Field(..., description="URL для парсинга")
+    url: Optional[str] = Field(
+        default=None,
+        description="URL для парсинга. Если не указан, используются URL из config.py"
+    )
 
 
 # === Ответы ===
@@ -66,6 +69,7 @@ class ParseDemoResponse(BaseModel):
     """Ответ на парсинг"""
     success: bool
     data: Optional[ParsedContent] = None
+    items: List[ParsedContent] = Field(default_factory=list)
     error: Optional[str] = None
 
 

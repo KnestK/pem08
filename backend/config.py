@@ -59,6 +59,16 @@ class Settings(BaseSettings):
     # Парсер
     parser_timeout: int = 10
     parser_user_agent: str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+    chrome_binary_path: str = os.getenv("CHROME_BINARY_PATH", "")
+    competitor_urls_raw: str = os.getenv(
+        "COMPETITOR_URLS",
+        "https://example.com,https://www.ozon.ru,https://www.wildberries.ru"
+    )
+
+    @property
+    def competitor_urls(self) -> list[str]:
+        """Список URL конкурентов для автоматического сбора данных."""
+        return [url.strip() for url in self.competitor_urls_raw.split(",") if url.strip()]
     
     class Config:
         env_file = ".env"

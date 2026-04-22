@@ -40,9 +40,41 @@ pip install -r requirements.txt
 Создайте файл `.env` в корне проекта (используйте `env.example.txt` как шаблон):
 
 ```env
-OPENAI_API_KEY=your_openai_api_key_here
+PROXY_API_KEY=your_proxy_api_key_here
 OPENAI_MODEL=gpt-4o-mini
 OPENAI_VISION_MODEL=gpt-4o-mini
+API_HOST=0.0.0.0
+API_PORT=8000
+COMPETITOR_URLS=https://example.com,https://www.ozon.ru,https://www.wildberries.ru
+# CHROME_BINARY_PATH=C:\Program Files\Google\Chrome\Application\chrome.exe
+```
+
+Быстрое создание `.env`:
+
+```powershell
+# Windows PowerShell
+@"
+PROXY_API_KEY=your_proxy_api_key_here
+OPENAI_MODEL=gpt-4o-mini
+OPENAI_VISION_MODEL=gpt-4o-mini
+API_HOST=0.0.0.0
+API_PORT=8000
+COMPETITOR_URLS=https://example.com,https://www.ozon.ru,https://www.wildberries.ru
+# CHROME_BINARY_PATH=C:\Program Files\Google\Chrome\Application\chrome.exe
+"@ | Set-Content .env
+```
+
+```bash
+# Linux/Mac
+cat > .env << 'EOF'
+PROXY_API_KEY=your_proxy_api_key_here
+OPENAI_MODEL=gpt-4o-mini
+OPENAI_VISION_MODEL=gpt-4o-mini
+API_HOST=0.0.0.0
+API_PORT=8000
+COMPETITOR_URLS=https://example.com,https://www.ozon.ru,https://www.wildberries.ru
+# CHROME_BINARY_PATH=/path/to/chrome
+EOF
 ```
 
 ### 3. Запуск приложения
@@ -101,7 +133,7 @@ competitor-monitor/
   - Рекомендации
 
 ### Парсинг сайтов (`/parse_demo`)
-- Принимает URL сайта
+- Принимает URL сайта (или берет список `COMPETITOR_URLS`, если URL не передан)
 - Извлекает: title, h1, первый абзац
 - Автоматически анализирует извлечённый контент
 
@@ -124,6 +156,40 @@ competitor-monitor/
 - ReDoc: http://localhost:8000/redoc
 
 Подробная документация API в файле [docs.md](docs.md)
+
+## ✅ Кейс (что было реализовано)
+
+- Настроена интеграция с ProxyAPI через OpenAI-совместимый клиент.
+- Реализован парсинг конкурентов через `/parse_demo`:
+  - по одному URL из запроса;
+  - автоматически по списку `COMPETITOR_URLS` из `.env`.
+- Добавлено сохранение результатов парсинга в историю (`/history`).
+- Протестированы сценарии анализа текста, изображения и парсинга в desktop-клиенте.
+
+## 🚢 Сборка и публикация
+
+### Сборка desktop-приложения
+
+```bash
+cd desktop
+python build.py
+```
+
+Ожидаемый артефакт: `desktop/dist/CompetitorMonitor.exe`.
+
+### Публикация на GitHub
+
+1. Создайте репозиторий на GitHub и сделайте его публичным.
+2. Убедитесь, что `.env` не отслеживается Git (добавлен в `.gitignore`).
+3. Добавьте и отправьте код:
+
+```bash
+git add .
+git commit -m "Add competitor parsing workflow and desktop build setup"
+git push
+```
+
+4. Проверьте, что в репозитории нет API-ключей и других секретов.
 
 ## ⚠️ Требования
 

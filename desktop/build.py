@@ -11,20 +11,20 @@ from pathlib import Path
 def build_exe():
     """Собрать .exe файл"""
     print("=" * 60)
-    print("🔨 СБОРКА DESKTOP ПРИЛОЖЕНИЯ")
+    print("BUILD DESKTOP APPLICATION")
     print("=" * 60)
     
     # Текущая директория
     current_dir = Path(__file__).parent
     
     # Проверяем наличие PyInstaller
-    print("\n📦 Проверка PyInstaller...")
+    print("\nChecking PyInstaller...")
     try:
         import PyInstaller
-        print(f"   ✓ PyInstaller {PyInstaller.__version__}")
+        print(f"   [OK] PyInstaller {PyInstaller.__version__}")
     except ImportError:
-        print("   ✗ PyInstaller не установлен")
-        print("   Установка: pip install pyinstaller")
+        print("   [ERROR] PyInstaller is not installed")
+        print("   Install: pip install pyinstaller")
         sys.exit(1)
     
     # Имя приложения
@@ -32,7 +32,7 @@ def build_exe():
     
     # Параметры PyInstaller
     pyinstaller_args = [
-        "pyinstaller",
+        sys.executable, "-m", "PyInstaller",
         "--name", app_name,
         "--onefile",           # Один .exe файл
         "--windowed",          # Без консоли
@@ -57,7 +57,7 @@ def build_exe():
         "main.py"
     ]
     
-    print(f"\n🚀 Запуск сборки: {app_name}.exe")
+    print(f"\nStarting build: {app_name}.exe")
     print("-" * 60)
     
     # Запускаем PyInstaller
@@ -69,17 +69,17 @@ def build_exe():
         if exe_path.exists():
             size_mb = exe_path.stat().st_size / (1024 * 1024)
             print("\n" + "=" * 60)
-            print("✅ СБОРКА ЗАВЕРШЕНА УСПЕШНО!")
+            print("BUILD COMPLETED SUCCESSFULLY")
             print("=" * 60)
-            print(f"\n📁 Файл: {exe_path}")
-            print(f"📊 Размер: {size_mb:.1f} MB")
-            print("\n💡 Для запуска:")
-            print(f"   1. Запустите backend: python run.py")
-            print(f"   2. Запустите {app_name}.exe")
+            print(f"\nFile: {exe_path}")
+            print(f"Size: {size_mb:.1f} MB")
+            print("\nRun steps:")
+            print("   1. Start backend: python run.py")
+            print(f"   2. Start {app_name}.exe")
         else:
-            print("\n❌ Ошибка: .exe файл не найден")
+            print("\n[ERROR] .exe file not found")
     else:
-        print("\n❌ Ошибка сборки")
+        print("\n[ERROR] Build failed")
         sys.exit(1)
 
 
@@ -90,7 +90,7 @@ def clean():
     dirs_to_remove = ["build", "dist", "__pycache__"]
     files_to_remove = ["*.spec"]
     
-    print("🧹 Очистка артефактов сборки...")
+    print("Cleaning build artifacts...")
     
     for dir_name in dirs_to_remove:
         dir_path = current_dir / dir_name
@@ -103,7 +103,7 @@ def clean():
             file.unlink()
             print(f"   Удалено: {file.name}")
     
-    print("✓ Очистка завершена")
+    print("Cleanup completed")
 
 
 if __name__ == "__main__":

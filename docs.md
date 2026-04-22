@@ -59,7 +59,7 @@ http://localhost:8000
 | GET | `/` | Главная страница (веб-интерфейс) |
 | POST | `/analyze_text` | Анализ текста конкурента |
 | POST | `/analyze_image` | Анализ изображения конкурента |
-| POST | `/parse_demo` | Парсинг и анализ сайта по URL |
+| POST | `/parse_demo` | Парсинг и анализ сайта (по URL или автосбор из `COMPETITOR_URLS`) |
 | GET | `/history` | Получение истории запросов |
 | DELETE | `/history` | Очистка истории запросов |
 | GET | `/health` | Проверка работоспособности |
@@ -144,13 +144,18 @@ curl -X POST "http://localhost:8000/analyze_image" \
 
 ### 3. Парсинг сайта (`POST /parse_demo`)
 
-**Запрос:**
+**Запрос (конкретный URL):**
 ```bash
 curl -X POST "http://localhost:8000/parse_demo" \
   -H "Content-Type: application/json" \
   -d '{
     "url": "example.com"
   }'
+```
+
+**Запрос (автосбор по `COMPETITOR_URLS` из `.env`):**
+```bash
+curl -X POST "http://localhost:8000/parse_demo"
 ```
 
 **Ответ:**
@@ -170,6 +175,11 @@ curl -X POST "http://localhost:8000/parse_demo" \
       "summary": "..."
     }
   },
+  "items": [
+    {
+      "url": "https://example.com"
+    }
+  ],
   "error": null
 }
 ```
@@ -287,7 +297,7 @@ curl -X GET "http://localhost:8000/health"
 ### ParseDemoRequest
 ```typescript
 {
-  url: string  // URL сайта для парсинга
+  url?: string  // URL сайта для парсинга (опционально)
 }
 ```
 
@@ -348,6 +358,8 @@ curl -X GET "http://localhost:8000/health"
 | `OPENAI_VISION_MODEL` | Модель для изображений | `gpt-4o-mini` |
 | `API_HOST` | Хост сервера | `0.0.0.0` |
 | `API_PORT` | Порт сервера | `8000` |
+| `COMPETITOR_URLS` | URL конкурентов через запятую для автосбора | `https://example.com,https://www.ozon.ru,https://www.wildberries.ru` |
+| `CHROME_BINARY_PATH` | Опциональный путь к `chrome.exe` для Selenium | - |
 
 ### ProxyAPI
 
